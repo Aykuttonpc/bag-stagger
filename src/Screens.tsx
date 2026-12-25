@@ -24,6 +24,7 @@ const PICS: Record<string, ReactNode> = {
 /** Four products on four shelves. */
 export function Shop({ save, till, top, bottom, onClose }: { save: Save; till: Till; top: number; bottom: number; onClose: () => void }) {
   useEffect(() => { till.look(); }, []);
+  const off = till.off(GOODS[0], GOODS.slice(1).filter((g) => !hasGood(save, g)));
   const links: [string, () => void][] = [[till.busy === 'restore' ? 'Restoring...' : 'Restore', till.bringBack], ['Privacy', () => { Linking.openURL(`${SITE}privacy.html`).catch(() => {}); }], ['Support', () => { Linking.openURL(SITE).catch(() => {}); }]];
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: BLUE, paddingTop: top + 8, paddingBottom: bottom + 8 }]}>
@@ -36,7 +37,7 @@ export function Shop({ save, till, top, bottom, onClose }: { save: Save; till: T
               <View style={{ flex: 1, gap: 4 }}><T size={g.name.length > 17 ? 14 : 16} color={INK}>{g.name}</T><T size={10} color={INK}>{g.line}</T>
                 {hasGood(save, g) ? <View style={{ alignSelf: 'center', flexDirection: 'row', gap: 6, backgroundColor: WHITE, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 }}><Icon is="check" size={16} /><T size={12}>Yours forever</T></View> : <Btn label={till.busy === g.sku ? '...' : till.price(g.sku, g.usd)} color={i ? WHITE : YELL} size={17} h={44} off={!!till.busy} onPress={() => till.pay(g.sku)} />}
               </View>
-              {i === 0 && !hasGood(save, g) && <View pointerEvents="none" style={{ position: 'absolute', left: 2, top: -12, transform: [{ rotate: '-14deg' }] }}><Burst size={56} color={PURP}><T size={10} color={WHITE}>BEST</T></Burst></View>}
+              {i === 0 && off > 0 && !hasGood(save, g) && <View pointerEvents="none" style={{ position: 'absolute', left: 2, top: -12, transform: [{ rotate: '-14deg' }] }}><Burst size={62} color={PURP}><T size={8} color={WHITE}>SAVE</T><T size={13} color={WHITE}>{`${off}%`}</T></Burst></View>}
             </View>
             <View style={{ height: 13, marginTop: 5, backgroundColor: '#148A7F', borderTopWidth: 3, borderBottomWidth: 3, borderColor: INK }} />
           </View>

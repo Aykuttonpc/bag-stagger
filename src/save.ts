@@ -7,8 +7,8 @@ import type { Walk } from './walk.ts';
 
 export type Pack = 'weird' | 'bad' | 'hoods';
 export const PACKS: Pack[] = ['weird', 'bad', 'hoods'];
-export type Save = { coins: number; plays: number; best: number; most: number; ladder: number; who: string; owned: string[]; hood: number; packs: Pack[]; nudge: 'new' | 'on' | 'off'; streak: Streak } & ReturnType<typeof freshCounts>;
-export const newSave = (): Save => ({ coins: 0, plays: 0, best: 0, most: 0, ladder: 0, who: PEOPLE[0].id, owned: [], hood: 0, packs: [], nudge: 'new', streak: noStreak(), ...freshCounts() });
+export type Save = { coins: number; plays: number; best: number; most: number; ladder: number; who: string; owned: string[]; hood: number; packs: Pack[]; tried: string[]; nudge: 'new' | 'on' | 'off'; streak: Streak } & ReturnType<typeof freshCounts>;
+export const newSave = (): Save => ({ coins: 0, plays: 0, best: 0, most: 0, ladder: 0, who: PEOPLE[0].id, owned: [], hood: 0, packs: [], tried: [], nudge: 'new', streak: noStreak(), ...freshCounts() });
 export function readSave(text: string | null): Save {
   const s = newSave();
   try { const old = text ? JSON.parse(text) : null; if (old && typeof old === 'object') { Object.assign(s, old); s.packs = PACKS.filter((p) => old.packs?.includes(p)); s.who = whoIs(s.who).id; s.hood = HOODS[s.hood] ? s.hood : 0; } } catch {}

@@ -9,9 +9,18 @@ export const GOODS: Good[] = [
   { sku: 'bad_purchases', name: 'Bad Purchases', line: '20 things nobody needed', usd: '$1.99', gives: ['bad'] },
 ];
 export const SKUS = GOODS.map((g) => g.sku);
+export const AGAIN: string[] = [];
 export const hasGood = (s: Save, g: Good) => g.gives.every((p) => s.packs.includes(p));
 /** The store can report one payment many times, so a second time returns the same save. */
 export function grant(s: Save, sku: string): Save {
   const g = GOODS.find((x) => x.sku === sku);
   return !g || hasGood(s, g) ? s : { ...s, packs: [...new Set([...s.packs, ...g.gives])] };
+}
+/** Parts that can be tried for one round, best first. */
+export const TRY = ['weird_shoppers', 'new_hoods', 'bad_purchases'];
+export const untried = (s: Save) => TRY.filter((sku) => !s.tried.includes(sku) && !hasGood(s, GOODS.find((g) => g.sku === sku)!));
+/** The game as it looks with this pack on. It is shown for a free round and only kept after a payment. */
+export function lend(s: Save, sku: string): Save {
+  const got = grant(s, sku);
+  return sku === 'weird_shoppers' ? { ...got, who: 'shark' } : sku === 'new_hoods' ? { ...got, hood: 5 } : got;
 }
