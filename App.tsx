@@ -20,8 +20,10 @@ import { Flip, Shop } from './src/Screens';
 import { play, playStep } from './src/sound';
 import { Offer } from './src/Offer';
 import { StageView } from './src/stage';
-import { Bits, BLUE, Btn, Burst, Dot, Fat, Float, Icon, INK, LIME, Pop, PURP, Receipt, RED, Sway, T, Tag, WHITE, YELL } from './src/ui';
+import { Bits, BLUE, Btn, Burst, Dot, Fat, Float, Icon, INK, LIME, Pop, PURP, Receipt, RED, Sway, T, Tag, WHITE, YELL, FONT } from './src/ui';
 import { useTill } from './src/useTill';
+import { brag, More, ShareMark } from './src/More';
+import { goodMoment } from './src/review';
 import { canGrab, DOOR, grab, newWalk, SCARY, step, WARN, type Walk } from './src/walk';
 import { newWorld, type Flag } from './src/world';
 
@@ -90,6 +92,7 @@ function Game() {
     at.current = 'end'; setPhase('end');
     if (out.paid.best || out.paid.beaten.length || out.paid.opened) { play('win'); buzz('good'); world.cheer(26, 0, 0, 2.6); }
     setTimeout(() => play('coins'), 300);
+    if ((out.paid.best && now.current.plays > 1) || out.paid.beaten.length) goodMoment(() => at.current === 'end' && walk.current === w);
   };
   const reach = () => {
     const w = walk.current;
@@ -161,7 +164,7 @@ function Game() {
         {phase === 'home' && (
           <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { paddingTop: top + 8, paddingBottom: bottom + 14, paddingHorizontal: 14, justifyContent: 'space-between' }]}>
             <View pointerEvents="box-none">
-              <View pointerEvents="box-none" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Dot is={sound ? 'sound' : 'mute'} label="Sound" onPress={flipSound} />{coins}</View>
+              <View pointerEvents="box-none" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><View style={{ flexDirection: 'row', gap: 8 }}><Dot is={sound ? 'sound' : 'mute'} label="Sound" onPress={flipSound} /><More font={{ fontFamily: FONT }} look={{ width: 44, height: 44, borderRadius: 23, borderWidth: 3, borderColor: INK, backgroundColor: PURP, borderBottomWidth: 7 }} onTap={() => play('tap')} /></View>{coins}</View>
               <View pointerEvents="none" style={{ alignItems: 'center', marginTop: -14 }}><Sway by={4} ms={900}><Fat size={40} color={YELL}>BAG</Fat></Sway><Sway by={2} ms={700} style={{ marginTop: -14 }}><Fat size={40} color={WHITE}>STAGGER</Fat></Sway></View>
             </View>
             <View pointerEvents="box-none" style={{ gap: 11 }}>
@@ -217,6 +220,7 @@ function Game() {
             </Receipt></Pop>
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <Btn label="Home" h={68} color={WHITE} style={{ flex: 1 }} onPress={close} size={18} />
+              <Btn label="Share" h={68} color={YELL} style={{ width: 66 }} onPress={() => { play('tap'); brag(`🛍️ I staggered ${paid.at} m home without dropping the bags in Bag Stagger. Beat that.`); }}><ShareMark /></Btn>
               <Btn label="Again" h={68} color={RED} style={{ flex: 1.7 }} onPress={start}><Fat size={28}>AGAIN!</Fat></Btn>
             </View>
           </View>
