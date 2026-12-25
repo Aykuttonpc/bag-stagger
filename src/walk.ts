@@ -4,11 +4,11 @@ export type Thrown = 'ball' | 'bird' | 'cat';
 export type Shove = { side: number; in: number; power: number; what: Thrown };
 export type Walk = {
   t: number; at: number; tilt: number; turn: number; want: number; bags: number; pot: number; bank: number; doors: number; paid: number;
-  offer: number; missed: number; shove: Shove | null; next: number; first: boolean; down: boolean; near: number;
+  offer: number; missed: number; shove: Shove | null; next: number; first: boolean; down: boolean; near: number; saves: number;
 };
 export type Beat = { is: 'coin' | 'door' | 'shove' | 'warn' | 'missed' | 'fall' | 'save'; n: number };
 
-export const newWalk = (first: boolean): Walk => ({ t: 0, at: 0, tilt: 0, turn: 0, want: 0, bags: 2, pot: 0, bank: 0, doors: 0, paid: 0, offer: first ? 14 : 9, missed: 0, shove: null, next: first ? 3.4 : 2.2, first, down: false, near: 0 });
+export const newWalk = (first: boolean): Walk => ({ t: 0, at: 0, tilt: 0, turn: 0, want: 0, bags: 2, pot: 0, bank: 0, doors: 0, paid: 0, offer: first ? 14 : 9, missed: 0, shove: null, next: first ? 3.4 : 2.2, first, down: false, near: 0, saves: 0 });
 export const speed = (w: Walk) => Math.min(4, 2 + w.at * 0.012);
 /** Extra bags are worth more and weigh more. */
 export const times = (bags: number) => 1 + (bags - 2) * 0.5;
@@ -29,7 +29,7 @@ export function step(w: Walk, dt: number, rand: () => number): Beat[] {
   w.tilt += w.turn * dt;
   const lean = Math.abs(w.tilt);
   if (lean > SCARY) w.near = Math.max(w.near, lean);
-  else if (w.near && lean < 0.2) { out.push({ is: 'save', n: w.near }); w.near = 0; }
+  else if (w.near && lean < 0.2) { out.push({ is: 'save', n: w.near }); w.near = 0; w.saves++; }
   if (lean > FALL) { w.down = true; out.push({ is: 'fall', n: Math.sign(w.tilt) }); return out; }
   const steps = Math.floor(w.at / STEP);
   while (w.paid < steps) { w.paid++; w.pot += times(w.bags); out.push({ is: 'coin', n: times(w.bags) }); }

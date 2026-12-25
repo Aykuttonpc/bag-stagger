@@ -3,6 +3,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, BackHandler, Easing, Platform, Pressable, StyleSheet, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Badges, Count, Near, Order, Stamp } from './src/Badges';
+import { noted, prizeOf } from './src/badges';
+import { claim, stepOf, type Badge } from './src/climb';
 import { dayOf, shuffled, visit } from './src/days';
 import { buzz, NATIVE } from './src/feel';
 import { GOODS, grant } from './src/goods';
@@ -20,7 +23,7 @@ import { useTill } from './src/useTill';
 import { canGrab, DOOR, grab, newWalk, SCARY, step, WARN, type Walk } from './src/walk';
 import { newWorld, type Flag } from './src/world';
 
-type Phase = 'load' | 'home' | 'walk' | 'end' | 'people' | 'places' | 'shop';
+type Phase = 'load' | 'home' | 'walk' | 'end' | 'people' | 'places' | 'badges' | 'shop';
 type Word = { id: number; text: string; x: number; y: number; size: number; color: string };
 const FONTS: Record<string, number> = Platform.OS === 'web' ? { Chango_400Regular: require('@expo-google-fonts/chango/400Regular/Chango_400Regular.ttf') } : {};
 const n0 = (n: number) => n.toLocaleString('en-US');
@@ -33,10 +36,10 @@ export default function App() {
 function Game() {
   const [font] = useFonts(FONTS), win = useWindowDimensions(), edge = useSafeAreaInsets(), width = Math.min(win.width, 480), height = win.height, left = (win.width - width) / 2, top = edge.top, bottom = edge.bottom;
   const [phase, setPhase] = useState<Phase>('load'), at = useRef<Phase>('load'), from = useRef<Phase[]>([]), [, tick] = useState(0);
-  const [words, setWords] = useState<Word[]>([]), [paid, setPaid] = useState<(Paid & { at: number; title: string }) | null>(null), [won, setWon] = useState(''), [seen, setSeen] = useState(0);
+  const [words, setWords] = useState<Word[]>([]), [paid, setPaid] = useState<(Paid & { gift: number; at: number; title: string }) | null>(null), [won, setWon] = useState(''), [seen, setSeen] = useState(0);
   const world = useMemo(newWorld, []), walk = useRef<Walk | null>(null), cart = useRef<{ held: Load[]; rest: Load[]; flags: Flag[]; past: number; record: boolean }>({ held: [], rest: [], flags: [], past: 0, record: false }).current;
   const hits = useRef<'ball' | 'bird' | 'cat'>('ball'), finger = useRef<{ x: number; y: number } | null>(null), freeze = useRef(0), fell = useRef(0), ids = useRef(0), paint = useRef(0), row = useRef(0), busy = useRef(false), roll = useRef(new Animated.Value(0)).current, scare = useRef(new Animated.Value(0)).current;
-  const { save, now, keep, sure, ready, sound, flipSound } = useKeep<Save>(newSave, readSave, (s) => (s.plays ? go('home') : begin()));
+  const { save, now, keep, sure, ready, sound, flipSound } = useKeep<Save>(newSave, readSave, () => go('home'));
   const till = useTill(ready, async (sku, asked) => {
     const next = grant(now.current, sku);
     if (next !== now.current) keep(next);
@@ -47,7 +50,7 @@ function Game() {
   const redraw = () => tick((n) => n + 1);
   const say = (text: string, x: number, y: number, size = 22, color = WHITE) => { const id = ++ids.current; setWords((w) => [...w.slice(-4), { id, text, x, y, size, color }]); setTimeout(() => setWords((w) => w.filter((v) => v.id !== id)), 900); };
 
-  const low = phase === 'walk' ? 0 : phase === 'end' ? Math.min(230, height * 0.29) : phase === 'home' ? 45 : 50;
+  const low = phase === 'walk' ? 0 : phase === 'end' ? Math.min(230, height * 0.29) : phase === 'home' ? (save.plays ? 74 : 45) : 50;
   if (ready) { world.size(width, height); world.build(phase === 'places' ? seen : save.hood); world.dress(phase === 'people' ? PEOPLE[seen].id : save.who); }
 
   /** A giant grocery bag passes over the screen, and the next page is behind it. */
@@ -73,9 +76,10 @@ function Game() {
     world.stand(); world.carry(cart.held); world.offer(cart.rest[0], 2); world.flags(cart.flags); setPaid(null); go('walk'); play('pass', 0.5);
   };
   const start = () => { if (busy.current) return; play('tap'); cut(begin); };
+  const take = (b: Badge<Save>) => { const was = now.current, s = claim(was, b); if (s === was) { play('tap', 0.5); return; } keep({ ...s, coins: s.coins + prizeOf(stepOf(was, b).tier) }); play('coins'); buzz('good'); };
   const finish = (w: Walk) => {
-    const out = home(now.current, w, new Date());
-    keep(out.save); setPaid({ ...out.paid, at: Math.floor(w.at), title: out.paid.best ? 'NEW RECORD!' : OUCH[now.current.plays % OUCH.length] });
+    const out = home(now.current, w, new Date()), extra = noted(out.save, w, new Date());
+    keep(extra.save); setPaid({ ...out.paid, gift: extra.gift, at: Math.floor(w.at), title: out.paid.best ? 'NEW RECORD!' : OUCH[now.current.plays % OUCH.length] });
     at.current = 'end'; setPhase('end');
     if (out.paid.best || out.paid.beaten.length || out.paid.opened) { play('win'); buzz('good'); world.cheer(26, 0, 0, 2.6); }
     setTimeout(() => play('coins'), 300);
@@ -156,9 +160,10 @@ function Game() {
               {save.nudge === 'new' && save.plays > 2 && (
                 <Pressable accessibilityRole="button" accessibilityLabel="Remind me about the daily double" onPress={() => { play('tap'); askNudges().then((ok) => keep({ ...now.current, nudge: ok ? 'on' : 'off' })).catch(() => keep({ ...now.current, nudge: 'off' })); }} style={{ position: 'absolute', left: 0, top: -62, width: 50, height: 50, borderRadius: 25, borderWidth: 3, borderColor: INK, backgroundColor: WHITE, alignItems: 'center', justifyContent: 'center' }}><Sway by={9} ms={200}><Icon is="bell" size={28} /></Sway></Pressable>
               )}
+              {save.plays > 0 && <Order save={save} day={dayOf(new Date())} />}
               <Tag h={40} style={{ alignSelf: 'stretch' }}><Icon is="flag" size={22} /><T size={13} style={{ flex: 1, textAlign: 'left' }}>{`Pass ${foe.name}: ${foe.at} m`}</T><T size={13}>{`+${foe.pay}`}</T><Icon is="coin" size={18} /></Tag>
               <View><Btn label="Start walking" h={80} color={RED} onPress={start}><Fat size={32}>ONE TRIP!</Fat></Btn>{fresh && <View pointerEvents="none" style={{ position: 'absolute', right: -6, top: -24, transform: [{ rotate: '12deg' }] }}><Burst size={68} color={YELL}><T size={19}>X2</T><T size={8}>TODAY</T></Burst></View>}</View>
-              <View style={{ flexDirection: 'row', gap: 10 }}>{([['people', 'Shoppers', () => open('people', Math.max(0, PEOPLE.findIndex((q) => q.id === save.who)))], ['places', 'Streets', () => open('places', save.hood)], ['shop', 'Shop', () => open('shop')]] as const).map(([icon, name, run], i) => <Btn key={icon} label={name} h={72} color={[YELL, BLUE, WHITE][i]} style={{ flex: 1 }} onPress={run}><View style={{ alignItems: 'center' }}><Icon is={icon} size={34} /><T size={12}>{name}</T></View></Btn>)}</View>
+              <View style={{ flexDirection: 'row', gap: 10 }}>{([['people', 'Shoppers', () => open('people', Math.max(0, PEOPLE.findIndex((q) => q.id === save.who)))], ['places', 'Streets', () => open('places', save.hood)], ['badges', 'Badges', () => open('badges')], ['shop', 'Shop', () => open('shop')]] as const).map(([icon, name, run], i) => <Btn key={icon} label={name} h={72} color={[YELL, BLUE, '#FF9EC4', WHITE][i]} style={{ flex: 1 }} onPress={run}><View style={{ alignItems: 'center' }}><Icon is={icon} size={34} /><T size={10.5}>{name}</T></View>{icon === 'badges' && <Count save={save} />}</Btn>)}</View>
             </View>
           </View>
         )}
@@ -198,6 +203,8 @@ function Game() {
               {paid.beaten.slice(-2).map((r) => <Line key={r.name} name={`Passed ${r.name}`} sum={`+${r.pay}`} />)}
               {paid.lost > 0 && <Line name="Dropped" sum={`-${paid.lost}`} color={RED} />}
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 5 }}><Icon is="coin" size={30} /><T size={30}>{`+${n0(paid.coins)}`}</T></View>
+              <View style={{ alignItems: 'center' }}><Stamp save={save} day={dayOf(new Date())} gift={paid.gift} /></View>
+              <View style={{ marginTop: 5 }}><Near save={save} onPress={() => open('badges')} /></View>
               {wish && <Pressable accessibilityRole="button" accessibilityLabel={`${wish.name}, ${save.coins} of ${wish.cost} coins`} onPress={() => open('people', PEOPLE.indexOf(wish))} style={{ height: 32, borderRadius: 16, borderWidth: 3, borderColor: INK, backgroundColor: '#DCEBF5', overflow: 'hidden', justifyContent: 'center', marginTop: 6, marginBottom: 4 }}><View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.min(1, save.coins / wish.cost!) * 100}%`, backgroundColor: save.coins >= wish.cost! ? LIME : YELL }} /><T size={12}>{save.coins >= wish.cost! ? `Get ${wish.name}!` : `${wish.name}  ${n0(save.coins)}/${wish.cost}`}</T></Pressable>}
             </Receipt></Pop>
             <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -214,6 +221,12 @@ function Game() {
           hasHood(save, seen) ? <Btn label={save.hood === seen ? 'Here now' : 'Walk here'} h={62} color={LIME} off={save.hood === seen} onPress={() => { keep({ ...now.current, hood: seen }); play('bag'); }}><T size={21}>{save.hood === seen ? 'HERE NOW' : 'WALK HERE'}</T></Btn>
             : place.far ? <Btn label={`Walk ${place.far} meters to open`} h={62} off onPress={() => {}}><Icon is="lock" size={24} /><T size={15}>{`Walk ${place.far} m to open`}</T></Btn>
               : <Btn label="See in the shop" h={62} color={YELL} onPress={() => open('shop')}><Icon is="lock" size={26} /><T size={15}>New Neighborhoods</T></Btn>} />}
+        {phase === 'badges' && (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: PURP, paddingTop: top + 8, paddingBottom: bottom + 12, paddingHorizontal: 12, gap: 8 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Dot is="back" label="Back" onPress={close} /><Fat size={30}>BADGES</Fat>{coins}</View>
+            <Badges save={save} onTake={take} />
+          </View>
+        )}
         {phase === 'shop' && <Shop save={save} till={till} top={top} bottom={bottom} onClose={() => { if (busy.current) return; play('tap'); const to = from.current.pop() ?? 'home', back = seen; cut(() => { setSeen(back); go(to); }); }} />}
         {!!won && <Pressable accessibilityRole="button" accessibilityLabel="Continue" onPress={() => setWon('')} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(1,22,39,0.72)', alignItems: 'center', justifyContent: 'center' }]}><Bits /><Pop tilt={-3} style={{ width: '88%' }}><View style={{ borderRadius: 26, borderWidth: 4, borderColor: INK, backgroundColor: YELL, padding: 22 }}><T size={23} lines={2}>{won}</T><T size={16}>is yours forever</T></View></Pop></Pressable>}
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -6, right: -6, top: -70, height: height + 140, backgroundColor: YELL, borderWidth: 5, borderColor: INK, alignItems: 'center', justifyContent: 'center', transform: [{ translateY: roll.interpolate({ inputRange: [0, 1, 2], outputRange: [height + 160, 0, -height - 160] }) }] }}><View style={{ position: 'absolute', top: 14, left: 0, right: 0, height: 16, backgroundColor: '#C46A00' }} /><View style={{ position: 'absolute', bottom: 14, left: 0, right: 0, height: 16, backgroundColor: '#C46A00' }} /><Icon is="face" size={190} /></Animated.View>

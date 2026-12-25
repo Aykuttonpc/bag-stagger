@@ -1,3 +1,4 @@
+import { freshCounts, nag } from './badges.ts';
 import { dayOf, noStreak, visit, type Streak } from './days.ts';
 import { HOODS } from './hoods.ts';
 import { BAD, NORMAL } from './loads.ts';
@@ -6,8 +7,8 @@ import type { Walk } from './walk.ts';
 
 export type Pack = 'weird' | 'bad' | 'hoods';
 export const PACKS: Pack[] = ['weird', 'bad', 'hoods'];
-export type Save = { coins: number; plays: number; best: number; most: number; ladder: number; who: string; owned: string[]; hood: number; packs: Pack[]; nudge: 'new' | 'on' | 'off'; streak: Streak };
-export const newSave = (): Save => ({ coins: 0, plays: 0, best: 0, most: 0, ladder: 0, who: PEOPLE[0].id, owned: [], hood: 0, packs: [], nudge: 'new', streak: noStreak() });
+export type Save = { coins: number; plays: number; best: number; most: number; ladder: number; who: string; owned: string[]; hood: number; packs: Pack[]; nudge: 'new' | 'on' | 'off'; streak: Streak } & ReturnType<typeof freshCounts>;
+export const newSave = (): Save => ({ coins: 0, plays: 0, best: 0, most: 0, ladder: 0, who: PEOPLE[0].id, owned: [], hood: 0, packs: [], nudge: 'new', streak: noStreak(), ...freshCounts() });
 export function readSave(text: string | null): Save {
   const s = newSave();
   try { const old = text ? JSON.parse(text) : null; if (old && typeof old === 'object') { Object.assign(s, old); s.packs = PACKS.filter((p) => old.packs?.includes(p)); s.who = whoIs(s.who).id; s.hood = HOODS[s.hood] ? s.hood : 0; } } catch {}
@@ -45,9 +46,10 @@ export function home(s: Save, w: Walk, now: Date): { save: Save; paid: Paid } {
 export function plan(s: Save, now: Date) {
   if (s.nudge !== 'on') return [];
   const at = (days: number) => { const d = new Date(now); d.setDate(d.getDate() + days); d.setHours(18, 40, 0, 0); return d; }, next = rival(s.ladder);
-  return [
+  const list = [
     { at: at(1), title: 'You are out of milk', body: 'The first walk of the day pays double.' },
     { at: at(3), title: `${next.name} is still ahead of you`, body: `${next.at} meters. With groceries. In those shoes.` },
     { at: at(7), title: 'The fridge is making a noise', body: 'It is empty. One trip should fix it.' },
   ];
+  return list.map((n, i) => { const own = nag(s, [1, 3, 7][i], n.at); return own ? { ...n, title: own[0], body: own[1] } : n; });
 }
